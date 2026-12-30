@@ -101,7 +101,21 @@ fieldset:disabled{opacity:.5}
 #add:disabled{opacity:.4}
 .note{color:var(--soft);font-size:14px;margin:14px 0 calc(36px + env(safe-area-inset-bottom,0px))}
 </style>
+<style>
+#inst{margin-top:20px;border:1.5px solid var(--line);border-radius:14px;padding:14px 16px}
+#inst[hidden],#how[hidden]{display:none}
+.ihead{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.ihead p{margin:0;line-height:1.35}.ihead small{color:var(--soft);font-size:14px}
+#install{flex:none;display:grid;place-items:center;min-height:44px;padding:0 20px;border:0;border-radius:11px;background:var(--red);color:#fff;font-weight:700;text-decoration:none}
+#how{border-top:1px solid var(--line);margin-top:14px;padding-top:12px}
+#how ol{margin:0;padding-left:1.4em}#how li{padding:3px 0}#how p{margin:0}
+#how svg{width:20px;height:20px;vertical-align:-4px;margin:0 2px}
+</style>
 <section class="wrap">
+<div id="inst" hidden>
+<div class="ihead"><p><b>安裝成 App</b><br><small>從主畫面開啟，沒網路也能用</small></p><a id="install" role="button" href="https://angusciou.github.io/bell-timer/">安裝</a></div>
+<div id="how" role="status" hidden></div>
+</div>
 <fieldset id="set">
 <div class="seg" style="margin-top:0;margin-bottom:16px"><label><input type="radio" name="snd" id="sndSpring" value="spring">發條式「鈴──」</label><label><input type="radio" name="snd" id="sndPress" value="press">按壓式「叮」</label></div>
 <div class="chips" id="chips"></div>
@@ -282,6 +296,36 @@ $('reset').addEventListener('click',reset);
 $('bell').addEventListener('click',test);
 addEventListener('keydown',e=>{if(e.target.closest('input,button')||e.repeat)return;if(e.code==='Space'){e.preventDefault();if(!$('go').disabled)$('go').click()}else if(e.key==='r'&&!e.metaKey&&!e.ctrlKey)reset()});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&run){draw();if(run){plan();awake(true)}}});
+
+/* 安裝：有 manifest 的正式網站才能直接安裝；其他地方按鈕會連到正式網站 */
+{
+  const box=$('inst'),btn=$('install'),how=$('how'),ua=navigator.userAgent;
+  const alone=matchMedia('(display-mode:standalone)').matches||navigator.standalone===true;
+  const site=!!document.querySelector('link[rel=manifest]');
+  const ios=/iPhone|iPad|iPod/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1);
+  const inapp=/Line\/|FBAN|FBAV|Instagram|; wv\)/i.test(ua);
+  const share='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-label="分享圖示"><path d="M12 15V3M8 7l4-4 4 4M8 10H5v11h14V10h-3"/></svg>';
+  const list=a=>'<ol>'+a.map(x=>`<li>${x}</li>`).join('')+'</ol>';
+  let ask=null;
+  box.hidden=alone;
+  const show=h=>{how.innerHTML=h;how.hidden=false};
+  const steps=()=>inapp?list([`目前在其他 App 的內建瀏覽器，無法安裝`,`從選單選「用${ios?' Safari':' Chrome'} 開啟」，再按一次「安裝」`])
+    :ios?list([`按瀏覽器的分享鍵 ${share}（看不到時先按「⋯」）`,'往下滑，選「加入主畫面」','按右上角「加入」'])
+    :/Android/.test(ua)?list(['按瀏覽器右上角的「⋮」選單','選「安裝應用程式」或「加到主畫面」','按「安裝」'])
+    :/Macintosh/.test(ua)&&/Safari/.test(ua)&&!/Chrome|Edg/.test(ua)?list(['開啟選單列的「檔案」','選「加入 Dock」'])
+    :list(['用 Chrome 或 Edge 開啟這個網頁','按網址列右側的安裝圖示']);
+  if(site){
+    btn.removeAttribute('href');btn.tabIndex=0;
+    addEventListener('beforeinstallprompt',e=>{e.preventDefault();ask=e;how.hidden=true});
+    addEventListener('appinstalled',()=>{ask=null;btn.hidden=true;btn.style.display='none';show('<p>安裝完成，可以從主畫面開啟了。</p>')});
+    const go=async()=>{
+      if(!ask){if(how.hidden)show(steps());else how.hidden=true;return}
+      const a=ask;ask=null;try{await a.prompt()}catch{show(steps())}
+    };
+    btn.addEventListener('click',go);
+    btn.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();go()}});
+  }
+}
 
 const hot=window.claude?.hot;
 hot?.snapshot?.(()=>({run,t0,base}));
